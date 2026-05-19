@@ -8,9 +8,9 @@ public static class CorsExtensions
         {
             options.AddPolicy("AllowAll", builder =>
             {
-                builder.AllowAnyOrigin()
-                       .AllowAnyMethod()
-                       .AllowAnyHeader();
+                builder.WithOrigins("https://localhost:44304", "http://localhost:3000")
+                       .WithMethods("GET", "POST", "PUT", "DELETE")
+                       .WithHeaders("Content-Type", "Authorization");
             });
         });
     }

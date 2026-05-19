@@ -12,3 +12,11 @@ node_modules/
 dist/
 .angular/
 
+# Secretos locales
+.env
+.env.*
+!.env.example
+
+# Configuración local sensible
+**/appsettings.Development.json
+**/appsettings.Production.json

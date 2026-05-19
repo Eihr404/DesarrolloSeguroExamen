@@ -1,10 +1,16 @@
 ﻿using Microservicios.Alojamiento.API.Extensions;
 using Microservicios.Alojamiento.API.Middleware;
 using Microservicios.Alojamiento.API.Models.Settings;
+using DotNetEnv;
 
 var builder = WebApplication.CreateBuilder(args);
 
 //Linea de codigo que nos permite la vulnerabilidad
+if (builder.Environment.IsDevelopment())
+{
+    Env.TraversePath().Load();
+}
+builder.Configuration.AddEnvironmentVariables();
 builder.Services.AddHttpClient();
 
 // 1. Configuración de Settings (JWT)

@@ -4,13 +4,13 @@ using Npgsql;
 namespace Microservicios.Alojamiento.API.Controllers;
 
 [ApiController]
-[Route("api/lab-vulnerable")]
-public class LaboratorioVulnerableController : ControllerBase
+[Route("api/lab-seguro")]
+public class LaboratorioSeguroController : ControllerBase
 {
     private readonly IConfiguration _configuration;
     private readonly IHttpClientFactory _httpClientFactory;
 
-    public LaboratorioVulnerableController(
+    public LaboratorioSeguroController(
         IConfiguration configuration,
         IHttpClientFactory httpClientFactory)
     {
@@ -31,7 +31,7 @@ public class LaboratorioVulnerableController : ControllerBase
         await connection.OpenAsync();
 
         var command = new NpgsqlCommand(
-            "SELECT id, nombre, email, rol, token_interno FROM lab_perfil_usuario WHERE id = 1",
+            "SELECT id, nombre, email, rol FROM lab_perfil_usuario WHERE id = 1",
             connection
         );
 
@@ -39,7 +39,10 @@ public class LaboratorioVulnerableController : ControllerBase
 
         if (!await reader.ReadAsync())
         {
-            return NotFound("No existe el usuario de laboratorio.");
+            return NotFound(new
+            {
+                mensaje = "No existe el usuario de laboratorio."
+            });
         }
 
         return Ok(new
@@ -47,25 +50,36 @@ public class LaboratorioVulnerableController : ControllerBase
             id = reader.GetInt32(0),
             nombre = reader.GetString(1),
             email = reader.GetString(2),
-            rol = reader.GetString(3),
-            tokenInterno = reader.GetString(4)
+            rol = reader.GetString(3)
         });
     }
 
-    [HttpGet("debug/config")]
-    public IActionResult DebugConfig()
+    [HttpGet("diagnostico/configuracion")]
+    public IActionResult DiagnosticoConfiguracion()
     {
+        var connectionString = _configuration.GetConnectionString("PostgresConnection");
+        var jwtSecret = _configuration["JwtSettings:SecretKey"];
+
         return Ok(new
         {
-            mensaje = "Endpoint inseguro: expone configuración sensible",
-            connectionString = _configuration.GetConnectionString("PostgresConnection"),
-            jwtSecret = _configuration["JwtSettings:SecretKey"]
+            mensaje = "Configuración cargada correctamente",
+            baseDatosConfigurada = !string.IsNullOrWhiteSpace(connectionString),
+            jwtConfigurado = !string.IsNullOrWhiteSpace(jwtSecret),
+            ambiente = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
         });
     }
 
-    [HttpPost("cambiar-email-csrf")]
-    public async Task<IActionResult> CambiarEmailCsrf([FromForm] string nuevoEmail)
+    [HttpPost("cambiar-email")]
+    public async Task<IActionResult> CambiarEmailSeguro([FromBody] CambiarEmailRequest request)
     {
+        if (string.IsNullOrWhiteSpace(request.NuevoEmail) || !request.NuevoEmail.Contains("@"))
+        {
+            return BadRequest(new
+            {
+                mensaje = "Email inválido."
+            });
+        }
+
         await using var connection = new NpgsqlConnection(GetConnectionString());
         await connection.OpenAsync();
 
@@ -74,51 +88,46 @@ public class LaboratorioVulnerableController : ControllerBase
             connection
         );
 
-        command.Parameters.AddWithValue("@nuevoEmail", nuevoEmail);
+        command.Parameters.AddWithValue("@nuevoEmail", request.NuevoEmail);
+
         var filasAfectadas = await command.ExecuteNonQueryAsync();
 
         return Ok(new
         {
-            mensaje = "Email modificado sin defensa CSRF",
-            nuevoEmail,
+            mensaje = "Email actualizado mediante endpoint seguro.",
+            nuevoEmail = request.NuevoEmail,
             filasAfectadas
         });
     }
 
-    [HttpGet("cambiar-email-get")]
-    public async Task<IActionResult> CambiarEmailGet([FromQuery] string nuevoEmail)
+    [HttpGet("consultar-servicio")]
+    public async Task<IActionResult> ConsultarServicio([FromQuery] string servicio)
     {
-        await using var connection = new NpgsqlConnection(GetConnectionString());
-        await connection.OpenAsync();
-
-        var command = new NpgsqlCommand(
-            "UPDATE lab_perfil_usuario SET email = @nuevoEmail WHERE id = 1",
-            connection
-        );
-
-        command.Parameters.AddWithValue("@nuevoEmail", nuevoEmail);
-        var filasAfectadas = await command.ExecuteNonQueryAsync();
-
-        return Ok(new
+        var serviciosPermitidos = new Dictionary<string, string>
         {
-            mensaje = "Email modificado mediante método GET",
-            nuevoEmail,
-            filasAfectadas
-        });
-    }
+            {
+                "estado",
+                "https://localhost:44304/api/lab-seguro/estado-db"
+            }
+        };
 
-    [HttpGet("consultar-url")]
-    public async Task<IActionResult> ConsultarUrl([FromQuery] string url)
-    {
+        if (!serviciosPermitidos.ContainsKey(servicio))
+        {
+            return BadRequest(new
+            {
+                mensaje = "Servicio no permitido. Solo se pueden consultar servicios definidos en la lista blanca."
+            });
+        }
+
         try
         {
             var httpClient = _httpClientFactory.CreateClient();
-            var respuesta = await httpClient.GetStringAsync(url);
+            var respuesta = await httpClient.GetStringAsync(serviciosPermitidos[servicio]);
 
             return Ok(new
             {
-                mensaje = "El servidor consultó una URL controlada por el usuario",
-                urlConsultada = url,
+                mensaje = "Servicio consultado desde lista blanca.",
+                servicio,
                 contenido = respuesta
             });
         }
@@ -126,32 +135,14 @@ public class LaboratorioVulnerableController : ControllerBase
         {
             return BadRequest(new
             {
-                mensaje = "Error al consultar la URL",
-                urlConsultada = url,
+                mensaje = "No se pudo consultar el servicio permitido.",
                 error = ex.Message
             });
         }
     }
+}
 
-    [HttpGet("admin-interno/cambiar-rol")]
-    public async Task<IActionResult> CambiarRolInterno([FromQuery] string nuevoRol)
-    {
-        await using var connection = new NpgsqlConnection(GetConnectionString());
-        await connection.OpenAsync();
-
-        var command = new NpgsqlCommand(
-            "UPDATE lab_perfil_usuario SET rol = @nuevoRol WHERE id = 1",
-            connection
-        );
-
-        command.Parameters.AddWithValue("@nuevoRol", nuevoRol);
-        var filasAfectadas = await command.ExecuteNonQueryAsync();
-
-        return Ok(new
-        {
-            mensaje = "Rol modificado desde endpoint interno simulado",
-            nuevoRol,
-            filasAfectadas
-        });
-    }
+public class CambiarEmailRequest
+{
+    public string NuevoEmail { get; set; } = string.Empty;
 }
