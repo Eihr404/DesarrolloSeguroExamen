@@ -4,6 +4,9 @@ using Microservicios.Alojamiento.API.Models.Settings;
 
 var builder = WebApplication.CreateBuilder(args);
 
+//Linea de codigo que nos permite la vulnerabilidad
+builder.Services.AddHttpClient();
+
 // 1. Configuración de Settings (JWT)
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("JwtSettings"));
 

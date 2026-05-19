@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/Elementos de la solución/">
+    <File Path=".gitignore" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="Microservicios.Alojamiento.API/Microservicios.Alojamiento.API.csproj" Id="4c4f87f2-3fd1-466d-8df9-2499b45d15e3" />
     <Project Path="Microservicios.Alojamiento.Business/Microservicios.Alojamiento.Business.csproj" Id="61ce58cf-3156-4b75-acc0-f7ba5a3daee3" />
